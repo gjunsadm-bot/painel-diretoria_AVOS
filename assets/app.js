@@ -120,12 +120,18 @@
   }
 
   /* ===================== APP ===================== */
-  let D;
+  let D, MB = '2026-10', DB = '31/10/2026';
+  const mlab = m => ym(m);                          // '2026-11' -> 'nov/26'
+  const nextM = m => { let [y, mm] = m.split('-').map(Number); mm++; if (mm > 12) { mm = 1; y++; } return y + '-' + String(mm).padStart(2, '0'); };
+  const MESES_LONGO = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+  const partes26 = () => { const m = +MB.slice(5); return m === 12 ? '2026 = realizado' : `*2026 = jan–${MESES[m - 1]} realizado + ${MESES[m]}${m < 11 ? '–dez' : ''} projetado`; };
   const built = {};
   const PAGES = {};
 
   function start(data) {
     D = data;
+    if (D.mes_base) { MB = D.mes_base; DB = D.data_base; }
+    const sf = document.querySelector('.side-foot b'); if (sf) sf.textContent = DB;
     setupChart();
     $('#login').hidden = true; $('#app').hidden = false;
     $('#geradoEm').innerHTML = D.gerado_em ? 'Atualizado em ' + esc(D.gerado_em) : '';
@@ -178,8 +184,8 @@
   }
 
   /* ---------------- helpers de dados ---------------- */
-  const realized = () => D.fluxo_mensal.filter(m => m.m <= '2026-10');
-  const projected = () => D.fluxo_mensal.filter(m => m.m > '2026-10');
+  const realized = () => D.fluxo_mensal.filter(m => m.m <= MB);
+  const projected = () => D.fluxo_mensal.filter(m => m.m > MB);
   const COST_KEYS = [['obra', 'Obra'], ['terreno', 'Terreno'], ['impostos', 'Impostos'], ['comissao', 'Comissão'], ['adm', 'Administrativo'], ['marketing', 'Marketing e plantão'], ['aprovacao', 'Aprovação'], ['taxa', 'Taxa de administração']];
   const costSum = m => COST_KEYS.reduce((a, [k]) => a + m[k], 0);
 
@@ -193,7 +199,7 @@
       const alerts = D.vgv_emp.filter(e => e.alertas && e.nome !== 'Total');
       return `
       <div class="kpis">
-        ${kpi('Geração líquida de caixa', money(k.geracao), 'acumulado 2019 → 31/10/2026', true)}
+        ${kpi('Geração líquida de caixa', money(k.geracao), 'acumulado 2019 → ' + DB, true)}
         ${kpi('Receita líquida (caixa)', money(k.receita), 'margem operacional ' + pct(k.margem))}
         ${kpi('VGV total', money(v.vgv), pct(v.pct) + ' do VGV já vendido')}
         ${kpi('Estoque a tabela', money(v.estoque), int(v.disp) + ' lotes · ' + N0.format(v.meses) + ' meses de estoque')}
@@ -201,8 +207,8 @@
         ${kpi('Inadimplência', pct(r.inad, 2), 'vencido ' + money(r.vencido))}
       </div>
       <div class="grid g2">
-        ${card('Receita líquida e resultado operacional por ano', 'Regime de caixa · 2026 até outubro', cv('c_vis_anual'))}
-        ${card('Saldo de caixa acumulado', 'Realizado até out/26 · projeção pelas parcelas a vencer e obra prevista, antes de futuras distribuições', cv('c_vis_saldo'))}
+        ${card('Receita líquida e resultado operacional por ano', 'Regime de caixa · 2026 até ' + MESES_LONGO[+MB.slice(5) - 1], cv('c_vis_anual'))}
+        ${card('Saldo de caixa acumulado', 'Realizado até ' + mlab(MB) + ' · projeção pelas parcelas a vencer e obra prevista, antes de futuras distribuições', cv('c_vis_saldo'))}
       </div>
       <div class="grid g32">
         ${card('VGV por empreendimento', 'Vendido, estoque a preço de tabela e em proposta', cv('c_vis_vgv', 'tall'))}
@@ -227,7 +233,7 @@
 
   function saldoChart(id) {
     const all = D.fluxo_mensal.filter(m => m.m <= '2039-12');
-    const cut = all.findIndex(m => m.m === '2026-10');
+    const cut = all.findIndex(m => m.m === MB);
     chart(id, { type: 'line', data: { labels: all.map(m => ym(m.m)), datasets: [
       { label: 'Realizado', data: all.map((m, i) => i <= cut ? m.saldo : null), borderColor: C.ink, backgroundColor: C.ink, fill: false, tension: .2 },
       { label: 'Projetado', data: all.map((m, i) => i >= cut ? m.saldo : null), borderColor: C.s1, backgroundColor: C.s1, borderDash: [5, 4], fill: false, tension: .2 }] },
@@ -239,7 +245,7 @@
   /*                          CAIXA E RESULTADO                        */
   /* ================================================================= */
   PAGES.caixa = {
-    title: 'Caixa e resultado', sub: 'Painel executivo, fluxo do grupo e projeção · regime de caixa, acumulado desde 2019 até 31/10/2026',
+    title: 'Caixa e resultado', get sub() { return 'Painel executivo, fluxo do grupo e projeção · regime de caixa, acumulado desde 2019 até ' + DB; },
     html() {
       const k = D.cx_kpi;
       const RA = D.receita_avos || {};
@@ -264,14 +270,14 @@
       </div>
       ${card('Desempenho por empreendimento · fluxo completo (realizado + previsão)', 'R$ mil · mesmos totais da aba Fluxo grupo de cada empreendimento: Receitas = receita − distratos + parcelas a vencer; Custos = impostos, terreno, aprovação, obra (com previsão), comissão, marketing, administrativo e taxa; Distribuições = lucro grupo + lucro a terceiros · Receita Avos = coluna "Total Avos" da aba Fluxo grupo: (receitas realizadas − distratos + parcelas a vencer) × % de participação Avos (lista depara; Todos Bambuzal = 60%; sem % cadastrado = 100%); total = Total Avos da Fluxo grupo em "Todos" (% de cada empreendimento) · AVOS = holding',
         `<div class="tbl-wrap"><table class="t"><thead><tr><th>Empreendimento</th><th class="l">Status</th><th>% Avos</th><th>Receita Avos</th><th>Receitas</th><th>Custos oper.</th><th>Resultado oper.</th><th>Margem</th><th>Financeiro</th><th>Aportes</th><th>Retirada sócios</th><th>Distribuições</th><th>Geração líq.</th></tr></thead><tbody>${rows}</tbody></table></div>`)}
-      <div style="margin-top:16px">${card('Evolução anual consolidada', 'R$ mil · valores da aba DRE por empreendimento com a seleção "Todos" (montada a partir da Fluxo grupo) · *2026 = jan–out realizado + nov–dez projetado · 2027+ = previsão (parcelas a vencer, impostos 4% e obra prevista) · margem = resultado operacional ÷ receita bruta, como na DRE', `<div class="tbl-wrap">${evoResumo()}</div>`)}</div>
+      <div style="margin-top:16px">${card('Evolução anual consolidada', 'R$ mil · valores da aba DRE por empreendimento com a seleção "Todos" (montada a partir da Fluxo grupo) · ' + partes26() + ' · 2027+ = previsão (parcelas a vencer, impostos 4% e obra prevista) · margem = resultado operacional ÷ receita bruta, como na DRE', `<div class="tbl-wrap">${evoResumo()}</div>`)}</div>
       <div class="grid g2" style="margin-top:16px">
         ${card('Fluxo mensal realizado · últimos 24 meses', 'Entradas (receita − distratos) e saídas operacionais', cv('c_cx_mensal'))}
         ${card('Composição das saídas operacionais', 'Acumulado de todo o período (inclui previsão de obra)', cv('c_cx_comp'))}
       </div>
       <div class="grid g2">
-        ${card('Projeção a partir de nov/26', 'Receita a vencer (parcelas) e custos previstos (obra + impostos), por ano', cv('c_cx_proj'))}
-        ${card('Saldo de caixa acumulado', 'Realizado até out/26 e projetado (antes de futuras distribuições)', cv('c_cx_saldo'))}
+        ${card('Projeção a partir de ' + mlab(nextM(MB)), 'Receita a vencer (parcelas) e custos previstos (obra + impostos), por ano', cv('c_cx_proj'))}
+        ${card('Saldo de caixa acumulado', 'Realizado até ' + mlab(MB) + ' e projetado (antes de futuras distribuições)', cv('c_cx_saldo'))}
       </div>`;
     },
     charts() {
@@ -287,7 +293,7 @@
       projected().forEach(m => { const y = m.m.slice(0, 4); byY[y] = byY[y] || [0, 0]; byY[y][0] += m.avencer; byY[y][1] += -(m.obra + m.impostos); });
       const ys = Object.keys(byY).filter(y => byY[y][0] + byY[y][1] > 500);
       saldoChart('c_cx_saldo');
-      chart('c_cx_proj', { data: { labels: ys.map(y => y === '2026' ? 'nov–dez/26' : y), datasets: [bar('Receita a vencer', ys.map(y => byY[y][0]), C.s1), bar('Obra + impostos previstos', ys.map(y => byY[y][1]), C.s2)] },
+      chart('c_cx_proj', { data: { labels: ys.map(y => y === '2026' ? (+MB.slice(5) === 11 ? 'dez/26' : MESES[+MB.slice(5)] + '–dez/26') : y), datasets: [bar('Receita a vencer', ys.map(y => byY[y][0]), C.s1), bar('Obra + impostos previstos', ys.map(y => byY[y][1]), C.s2)] },
         options: { scales: { x: plainAxis, y: moneyAxis }, plugins: { tooltip: moneyTip } } });
     }
   };
@@ -306,7 +312,7 @@
         <select id="dreSel">${R.opcoes.map(o => `<option value="${esc(o)}"${o === 'Todos' ? ' selected' : ''}>${esc(nome(o))}</option>`).join('')}</select>
         <span class="selhint">selecione na lista (ou "Todos")</span>
       </div>
-      ${card('Demonstrativo por ano', 'Igual à aba DRE por empreendimento: montado a partir da Fluxo grupo do empreendimento selecionado · *2026 = jan–out realizado + nov–dez projetado · 2027+ = previsão (parcelas a vencer, impostos 4% e obra prevista) · valores negativos entre parênteses', '<div class="tbl-wrap" id="dreTbl"></div>')}
+      ${card('Demonstrativo por ano', 'Igual à aba DRE por empreendimento: montado a partir da Fluxo grupo do empreendimento selecionado · ' + partes26() + ' · 2027+ = previsão (parcelas a vencer, impostos 4% e obra prevista) · valores negativos entre parênteses', '<div class="tbl-wrap" id="dreTbl"></div>')}
       <div class="grid g23" style="margin-top:16px">
         ${card('Indicadores do empreendimento', 'Produto, custo de obra, rentabilidade e exposição', '<div class="ind" id="dreInd"></div>')}
         ${card('Saldo acumulado antes dos sócios', '<span id="dreChartNote"></span>', cv('c_dre_saldo', 'xtall'))}
@@ -334,7 +340,7 @@
   /*                             VGV E VENDAS                          */
   /* ================================================================= */
   PAGES.vgv = {
-    title: 'VGV e vendas', sub: 'Painel de VGV e carteira · loteamentos Avos · data base 31/10/2026',
+    title: 'VGV e vendas', sub: 'Painel de VGV e carteira · loteamentos Avos',
     html() {
       const ord = D.vgv_emp.filter(e => e.nome !== 'Total').sort((x, y) => (y.estoque > 0) - (x.estoque > 0) || y.vgv_total - x.vgv_total);
       const TOT = D.vgv_emp.find(e => e.nome === 'Total');
@@ -396,7 +402,7 @@
         options: { scales: { x: plainAxis, y: moneyAxis }, plugins: { tooltip: moneyTip } } });
       const byY = {}; D.vendas_mensais.forEach(m => { const y = m.m.slice(0, 4); byY[y] = byY[y] || EMPS.map(() => 0); m.v.forEach((v, i) => byY[y][i] += v); });
       const ys = Object.keys(byY);
-      chart('c_vgv_ano', { data: { labels: ys.map(y => y === '2026' ? '2026 (até out)' : y), datasets: EMPS.map((e, i) => bar(title(e), ys.map(y => byY[y][i]), EMP_COLOR[e], { stack: 's' })) },
+      chart('c_vgv_ano', { data: { labels: ys.map(y => y === '2026' ? '2026 (até ' + MESES[+MB.slice(5) - 1] + ')' : y), datasets: EMPS.map((e, i) => bar(title(e), ys.map(y => byY[y][i]), EMP_COLOR[e], { stack: 's' })) },
         options: { interaction: { mode: 'index', intersect: false }, scales: { x: Object.assign({ stacked: true }, plainAxis), y: Object.assign({ stacked: true }, moneyAxis) }, plugins: { tooltip: Object.assign({ filter: c => c.parsed.y > 0 }, moneyTip) } } });
     }
   };
@@ -556,6 +562,100 @@
       chart('c_imp', { data: { labels: rows.map(r => title(r[0])), datasets: trib.map((t, i) => bar(t, rows.map(r => -r[i + 1]), col[i], { stack: 's' })) },
         options: { indexAxis: 'y', scales: { x: Object.assign({ stacked: true }, moneyAxis), y: Object.assign({ stacked: true }, plainAxis) },
           plugins: { tooltip: { filter: c => c.parsed.x > 0, callbacks: { label: c => ' ' + c.dataset.label + ': ' + full(c.parsed.x), footer: it => 'Total: ' + full(-rows[it[0].dataIndex][7]) } } } } });
+    }
+  };
+
+  /* ================================================================= */
+  /*                        ORÇADO x REALIZADO                         */
+  /* ================================================================= */
+  PAGES.orcado = {
+    title: 'Orçado x Realizado', _sub: '', get sub() { return this._sub || 'Fluxo de caixa do mês · orçado x realizado'; }, set sub(v) { this._sub = v; },
+    html() {
+      const O = D.orcado;
+      if (!O) return card('Orçado x Realizado', '', '<div class="dim" style="padding:20px 0">Arquivo de orçado não carregado nesta atualização.</div>');
+      this.sub = 'Fluxo de caixa – orçado x realizado – ' + O.mes + ' · valores em R$';
+      const nome = o => /^Todos/.test(o) ? o : title(o);
+      const desv = O.desvios.map(d => { const tot = /^Efeito total/.test(d[0]);
+        return `<tr class="${tot ? 'total' : ''}"><td class="l wrap2">${esc(d[0])}</td><td class="${d[1] < 0 ? 'neg' : 'posv'}"><b>${full(d[1])}</b></td><td class="wrapc">${esc(d[2] || '')}</td></tr>`; }).join('');
+      const gpe = O.geracao_empresas.map(g => { const tot = /^Total/.test(g[0]), v = g[2] - g[1];
+        return `<tr class="${tot ? 'total' : ''}"><td class="l wrap2">${esc(/^Total|^Bambuzal/.test(g[0]) ? g[0] : title(g[0]))}</td><td>${full(g[1])}</td><td>${full(g[2])}</td><td class="${v < 0 ? 'neg' : 'posv'}">${full(v)}</td><td>${g[1] ? pct(v / Math.abs(g[1])) : '<span class="dim">–</span>'}</td></tr>`; }).join('');
+      const rec = O.receita_emp.map(r => { const tot = r[0] === 'Total', v = r[2] - r[1];
+        return `<tr class="${tot ? 'total' : ''}"><td class="l">${tot ? 'Total' : sw(EMP_COLOR[r[0]] || '#999') + esc(title(r[0]))}</td><td>${full(r[1])}</td><td>${full(r[2])}</td><td class="${v < 0 ? 'neg' : 'posv'}">${full(v)}</td><td>${r[1] ? pct(v / r[1]) : '<span class="dim">–</span>'}</td></tr>`; }).join('');
+      return `
+      <div class="selbar">
+        <label for="orcSel">Empresa / empreendimento</label>
+        <select id="orcSel">${O.lista.map(o => `<option value="${esc(o)}">${esc(nome(o))}</option>`).join('')}</select>
+        <span class="selhint">Todos = consolidado</span>
+      </div>
+      <div class="kpis" id="orcKpis"></div>
+      <div class="grid g32">
+        ${card('1. Orçado x realizado por linha', 'Variação = realizado − orçado · positivo = favorável ao caixa · % sobre o orçado', '<div class="tbl-wrap" id="orcTbl"></div>')}
+        ${card('Variação por linha (realizado − orçado)', '<span id="orcChartNote"></span>', cv('c_orc_var', 'xtall'))}
+      </div>
+      <div class="section-label">Visão consolidada (Todos)</div>
+      <div class="grid g32">
+        ${card('2. Principais desvios', 'Impacto na geração líquida de caixa do mês · comentários da planilha', `<div class="tbl-wrap"><table class="t"><thead><tr><th class="l">Desvio</th><th>Impacto (R$)</th><th class="l">Comentário</th></tr></thead><tbody>${desv}</tbody></table></div>`)}
+        ${card('Impacto dos principais desvios', 'R$ · contribuição de cada desvio para o efeito total', cv('c_orc_desv'))}
+      </div>
+      <div class="grid g32">
+        ${card('3. Geração líquida por empresa', 'Orçado ' + O.mes + ' x realizado ' + O.mes, `<div class="tbl-wrap"><table class="t"><thead><tr><th class="l">Empresa</th><th>Orçado</th><th>Realizado</th><th>Variação (R$)</th><th>Variação %</th></tr></thead><tbody>${gpe}</tbody></table></div><div class="note" style="margin:10px 0 0">${esc(O.nota)}</div>`)}
+        ${card('Geração líquida por empresa', 'Orçado x realizado · R$', cv('c_orc_ger', 'tall'))}
+      </div>
+      <div class="grid g2">
+        ${card('4. ' + esc(O.titulo_rec || 'Receitas por empreendimento'), 'Receita (sem distratos) · orçado x realizado', `<div class="tbl-wrap"><table class="t"><thead><tr><th class="l">Empreendimento</th><th>Orçado</th><th>Realizado</th><th>Variação (R$)</th><th>Variação %</th></tr></thead><tbody>${rec}</tbody></table></div>`)}
+        ${card('Receita por empreendimento', 'Orçado x realizado · R$', cv('c_orc_rec'))}
+      </div>`;
+    },
+    after() {
+      const O = D.orcado; if (!O) return;
+      const nome = o => /^Todos/.test(o) ? o : title(o);
+      $('#pageSub').textContent = this.sub;
+      // gráficos consolidados
+      const dv = O.desvios.filter(d => !/^Efeito total/.test(d[0]));
+      chart('c_orc_desv', { data: { labels: dv.map(d => { const t = d[0].replace(/\s*\(.*\)/, ''); return t.length > 26 ? t.slice(0, 25) + '…' : t; }), datasets: [bar('Impacto', dv.map(d => d[1]), dv.map(d => d[1] >= 0 ? C.s1 : C.crit))] },
+        options: { indexAxis: 'y', scales: { x: moneyAxis, y: plainAxis }, plugins: { legend: { display: false }, tooltip: { callbacks: { title: it => dv[it[0].dataIndex][0], label: c => ' ' + full(c.parsed.x) } } } } });
+      const ge = O.geracao_empresas.filter(g => !/^Total/.test(g[0]) && (Math.abs(g[1]) > 1 || Math.abs(g[2]) > 1));
+      const lab = g => /^Bambuzal/.test(g) ? 'Bambuzal (proj. não rateada)' : title(g);
+      chart('c_orc_ger', { data: { labels: ge.map(g => lab(g[0])), datasets: [bar('Orçado', ge.map(g => g[1]), C.b200), bar('Realizado', ge.map(g => g[2]), C.b550)] },
+        options: { indexAxis: 'y', scales: { x: moneyAxis, y: plainAxis }, plugins: { tooltip: { callbacks: { label: c => ' ' + c.dataset.label + ': ' + full(c.parsed.x), footer: it => { const g = ge[it[0].dataIndex]; return 'Variação: ' + full(g[2] - g[1]); } } } } } });
+      const re = O.receita_emp.filter(r => r[0] !== 'Total');
+      chart('c_orc_rec', { data: { labels: re.map(r => title(r[0])), datasets: [bar('Orçado', re.map(r => r[1]), C.b200), bar('Realizado', re.map(r => r[2]), C.b550)] },
+        options: { scales: { x: plainAxis, y: moneyAxis }, plugins: { tooltip: { callbacks: { label: c => ' ' + c.dataset.label + ': ' + full(c.parsed.y), footer: it => { const r = re[it[0].dataIndex]; return 'Variação: ' + full(r[2] - r[1]) + (r[1] ? ' (' + pct((r[2] - r[1]) / r[1]) + ')' : ''); } } } } } });
+      // por empresa (seletor)
+      const SUB = { 'Receitas': 'Total receitas', 'Custos e despesas': 'Total custos e despesas', 'Sócios e resultado': 'Total sócios e resultado' };
+      const render = () => {
+        const sel = $('#orcSel').value, B = O.base[sel] || {};
+        const val = l => B[l] || [0, 0];
+        const rows = []; const tot = {}; let G = [0, 0];
+        O.linhas.forEach(([l, g], i) => {
+          const v = val(l); rows.push({ l, g, o: v[0], r: v[1] });
+          tot[g] = tot[g] || [0, 0]; tot[g][0] += v[0]; tot[g][1] += v[1]; G[0] += v[0]; G[1] += v[1];
+          const nxt = O.linhas[i + 1];
+          if (SUB[g] && (!nxt || nxt[1] !== g)) rows.push({ l: SUB[g], g, o: tot[g][0], r: tot[g][1], sub: true });
+        });
+        rows.push({ l: 'Geração líquida de caixa', g: 'Caixa', o: G[0], r: G[1], tot: true });
+        const vp = (o, r) => o === 0 ? '<span class="dim">–</span>' : pct((r - o) / Math.abs(o));
+        const cell = v => Math.abs(v) < 0.5 ? '<span class="dim">–</span>' : (v < 0 ? '<span class="neg">' + full(v) + '</span>' : full(v));
+        const vc = v => Math.abs(v) < 0.5 ? '<span class="dim">–</span>' : `<span class="${v < 0 ? 'neg' : 'posv'}">${v > 0 ? '+' : ''}${full(v)}</span>`;
+        let lastG = '';
+        $('#orcTbl').innerHTML = `<table class="t orc"><thead><tr><th class="l">Linha</th><th>Orçado ${esc(O.mes)}</th><th>Realizado ${esc(O.mes)}</th><th>Variação (R$)</th><th>Variação %</th></tr></thead><tbody>` +
+          rows.map(x => { const gh = (!x.sub && !x.tot && x.g !== lastG) ? `<tr class="ghead"><td colspan="5">${esc(x.g)}</td></tr>` : ''; if (!x.sub && !x.tot) lastG = x.g;
+            return gh + `<tr class="${x.tot ? 'total gtot' : x.sub ? 'sub' : ''}"><td class="l">${esc(x.l)}</td><td>${cell(x.o)}</td><td>${cell(x.r)}</td><td>${vc(x.r - x.o)}</td><td>${vp(x.o, x.r)}</td></tr>`; }).join('') + '</tbody></table>';
+        // conferência com a geração da aba Fluxo grupo
+        const gf = O.geracao[sel];
+        const conf = gf ? (Math.abs(gf[0] - G[0]) < 1 && Math.abs(gf[1] - G[1]) < 1 ? '✓ confere com a geração líquida da aba Fluxo grupo' : '⚠ difere da geração da aba Fluxo grupo') : '';
+        const Rc = tot['Receitas'] || [0, 0], Cu = tot['Custos e despesas'] || [0, 0], So = tot['Sócios e resultado'] || [0, 0];
+        const k = (l, o, r, hero) => kpi(l, money(r), `orçado ${money(o)} · <b style="color:${hero ? '#fff' : (r - o) < 0 ? '#a32020' : '#0d5a2e'}">${(r - o) > 0 ? '+' : ''}${money(r - o)}</b>`, hero);
+        $('#orcKpis').innerHTML = k('Total receitas', Rc[0], Rc[1]) + k('Custos e despesas', Cu[0], Cu[1]) + k('Sócios e resultado', So[0], So[1]) + k('Geração líquida de caixa', G[0], G[1], true) +
+          kpi('Variação da geração', ((G[1] - G[0]) > 0 ? '+' : '') + money(G[1] - G[0]), G[0] ? pct((G[1] - G[0]) / Math.abs(G[0])) + ' sobre o orçado · ' + conf : conf);
+        // gráfico de variação por linha
+        const vl = O.linhas.map(([l]) => [l, val(l)[1] - val(l)[0]]).filter(x => Math.abs(x[1]) > 0.5);
+        $('#orcChartNote').textContent = 'R$ · ' + nome(sel) + ' · azul = favorável, vermelho = desfavorável ao caixa';
+        chart('c_orc_var', { data: { labels: vl.map(x => x[0]), datasets: [bar('Variação', vl.map(x => x[1]), vl.map(x => x[1] >= 0 ? C.s1 : C.crit))] },
+          options: { indexAxis: 'y', scales: { x: moneyAxis, y: plainAxis }, plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => { const l = vl[c.dataIndex][0], v = val(l); return [' Variação: ' + full(v[1] - v[0]), ' Orçado: ' + full(v[0]), ' Realizado: ' + full(v[1])]; } } } } } });
+      };
+      $('#orcSel').addEventListener('change', render);
+      render();
     }
   };
 })();

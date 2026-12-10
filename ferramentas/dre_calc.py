@@ -197,10 +197,13 @@ def socios_todos(path):
     with open_workbook(path) as wb:
         with wb.get_sheet('BASE PASSADO') as sh:
             for i,row in enumerate(sh.rows()):
-                if i==0: continue
-                v=[c.v for c in row]+[None]*22
-                d=xdate(v[2]); c=low(v[19])
-                if d and c in SOC_CATS and isinstance(v[8],(int,float)): rows.append((d.year,c,float(v[8]),str(v[4] or '')))
+                v=[c.v for c in row]+[None]*30
+                if i==0:
+                    H={low(x):j for j,x in enumerate(v) if x}
+                    iD,iV,iC,iDs=H['data'],H['valor'],H['categoria cash'],H['descrição']
+                    continue
+                d=xdate(v[iD]); c=low(v[iC])
+                if d and c in SOC_CATS and isinstance(v[iV],(int,float)): rows.append((d.year,c,float(v[iV]),str(v[iDs] or '')))
         with wb.get_sheet('Sócios e Terceiros') as sh:
             for i,row in enumerate(sh.rows()):
                 if 9<=i<=25:

@@ -28,10 +28,13 @@ class Base:
         with open_workbook(path) as wb:
             with wb.get_sheet('BASE PASSADO') as sh:
                 for i,row in enumerate(sh.rows()):
-                    if i==0: continue
-                    v=[c.v for c in row]+[None]*22
-                    d=xdate(v[2])
-                    if d and isinstance(v[8],(int,float)): self.base.append((d,float(v[8]),low(v[19]),low(v[16]),low(v[20])))
+                    v=[c.v for c in row]+[None]*30
+                    if i==0:
+                        H={low(x):j for j,x in enumerate(v) if x}
+                        iD,iV,iC,iQ,iU,iDs=H['data'],H['valor'],H['categoria cash'],H['empreendimento conta'],H['grupo conta'],H['descrição']
+                        continue
+                    d=xdate(v[iD])
+                    if d and isinstance(v[iV],(int,float)): self.base.append((d,float(v[iV]),low(v[iC]),low(v[iQ]),low(v[iU]),str(v[iDs] or '')))
             with wb.get_sheet('basecontasareceber') as sh:
                 for i,row in enumerate(sh.rows()):
                     if i==0: continue
@@ -47,6 +50,17 @@ class Base:
                     if d and isinstance(v[1],(int,float)) and low(v[2])=='todos bambuzal': self.prev.append((d,low(v[3]),float(v[1]),1))
                     d2=xdate(v[7])
                     if d2 and isinstance(v[8],(int,float)) and low(v[9])=='todos bambuzal': self.prev.append((d2,low(v[10]),float(v[8]),2))
+            self.projadm={}
+            if 'PROJ. ADM' in wb.sheets:
+                with wb.get_sheet('PROJ. ADM') as sh:
+                    hdr=None
+                    for i,row in enumerate(sh.rows()):
+                        v=[c.v for c in row]+[None]*10
+                        if i==0: hdr=[low(x) for x in v]; continue
+                        d=xdate(v[0])
+                        if not d: continue
+                        for j,h in enumerate(hdr):
+                            if j>0 and h and isinstance(v[j],(int,float)): self.projadm[(d.year,d.month,h)]=float(v[j])
             self.part_todos=[]
             with wb.get_sheet('lista depara') as sh:
                 for i,row in enumerate(sh.rows()):
@@ -85,7 +99,7 @@ class Base:
         elif s in self.individuais: fr=lambda r: r[2]==s          # basecontasareceber col B
         else: fr=lambda r: r[3]==s                                # col X (grupo)
         agg={}
-        for d,val,cat,_,_ in filter(fb,self.base): k=(d.year,d.month,cat); agg[k]=agg.get(k,0)+val
+        for d,val,cat,_,_,_ in filter(fb,self.base): k=(d.year,d.month,cat); agg[k]=agg.get(k,0)+val
         av={}
         for r in filter(fr,self.rec): k=(r[0].year,r[0].month); av[k]=av.get(k,0)+r[1]
         pv={}
@@ -98,7 +112,7 @@ class Base:
         def tsum(grp):
             o={}
             for r in self.rec:
-                if r[3]==grp and r[0]>=PROJ: k=(r[0].year,r[0].month); o[k]=o.get(k,0)+r[1]
+                if r[3]==grp and r[0]>=PROJ: k=(r[0].year,r[0].month); o[k]=o.get(k,0)+r[1]   # usado só a partir do 1º mês projetado
             return o
         bel=tsum('bellevie'); tb=tsum('todos bambuzal')
         for k in set(bel)|set(tb):
@@ -107,7 +121,7 @@ class Base:
         # Total Avos (col H)
         if sel=='Todos':
             pt=self._pct_todos(); avk={}
-            for d,val,cat,q,_ in self.base:
+            for d,val,cat,q,_,_ in self.base:
                 if cat in ('receita','distrato') and pt.get(q): k=(d.year,d.month); avk[k]=avk.get(k,0)+val*pt[q]
             for r in self.rec:
                 if pt.get(r[2]): k=(r[0].year,r[0].month); avk[k]=avk.get(k,0)+r[4]*pt[r[2]]
@@ -125,6 +139,7 @@ class Base:
             m['obra']+=-pv.get((d.year,d.month,'obra'),0.0)
             m['marketing']+=-pv.get((d.year,d.month,'marketing'),0.0)
             m['taxa']+=tx.get(k2,0.0)
+            m['adm']+=self.projadm.get((d.year,d.month,'total' if sel=='Todos' else s),0.0)   # aba PROJ. ADM
             m['receitas']=m['receita']+m['distrato']+m['avencer']           # col G
             if d>=PROJ: m['lucro_terc']=-(m['receitas']*LUCRO_TERC_PROJ)     # col Y projetado
             m['avos']=(avk.get(k2,0.0) if avk is not None else (m['receitas']*pct if pct is not None else None))  # col H

@@ -103,10 +103,10 @@ def extrair(T):
     def acha(txt):
         for r in sorted(ic):
             for c,v in ic[r].items():
-                if isinstance(v,str) and v.strip().startswith(txt): return r,c
+                if isinstance(v,str) and (v.strip().startswith(txt) or txt.lower() in v.lower()): return r,c
         raise KeyError(txt)
-    r0,c0=acha('Empresa')            # primeira ocorrência = SALDO POR PAR (Empresa A)
-    rp,cp=acha('POSIÇÃO LÍQUIDA')
+    r0,c0=acha('Empresa A')            # primeira ocorrência = SALDO POR PAR (Empresa A)
+    rp,cp=acha('posição líquida')
     pares=[];r=r0+1
     while r in ic and isinstance(ic[r].get(c0),str) and ic[r].get(c0).strip()!='Total':
         pares.append([ic[r][c0+5],ic[r][c0+6],ic[r][c0+7]]); r+=1
@@ -139,8 +139,10 @@ def extrair(T):
     rs=vg['Resumo']
     emps=['ALOHI','BELLEVIE','KALA','KOA','LOTE COMERCIAL','NALU','VILLA NOAH']
     vm=[]
-    for i in range(19,113):
-        row=rs[i]; vm.append({'m':str(row[1])[:7],'q':[row[c] for c in range(2,16,2)],'v':[row[c] for c in range(3,17,2)],'qt':row[16],'vt':row[17]})
+    for i in sorted(k for k in rs if k>=19):
+        row=rs[i]
+        if not __import__('re').match(r'\d{4}-\d{2}',str(row.get(1,''))): continue
+        vm.append({'m':str(row[1])[:7],'q':[row[c] for c in range(2,16,2)],'v':[row[c] for c in range(3,17,2)],'qt':row[16],'vt':row[17]})
     D['vendas_mensais']=vm
     # ---------- CONTAS A RECEBER
     d1=cr['1_Dashboard'][8]; D['cr_kpi']=dict(recebido=d1[1],avencer=d1[5],vencido=d1[9],inad=d1[13],multa=d1[17])
@@ -182,6 +184,7 @@ def extrair(T):
 def main():
     ap=argparse.ArgumentParser()
     ap.add_argument('caixa'); ap.add_argument('vgv'); ap.add_argument('receber')
+    ap.add_argument('--orcado',help='arquivo Orçado x Realizado (opcional)')
     ap.add_argument('--usuario',default='avos'); ap.add_argument('--senha',required=True)
     ap.add_argument('--saida',default=os.path.join(os.path.dirname(__file__),'..','dados','dados.enc.js'))
     a=ap.parse_args()
@@ -191,6 +194,12 @@ def main():
     D=extrair(T)
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import dre_calc, fluxo_calc
+    # data base (texto do Painel executivo: "... até 30/11/2026 ...") -> projeção começa no mês seguinte
+    import re as _re
+    txt=open(T['cx']).read(); mdb=_re.search(r'até (\d{2})/(\d{2})/(\d{4})',txt)
+    dd,mm,yy=(int(x) for x in mdb.groups())
+    D['data_base']=f'{dd:02d}/{mm:02d}/{yy}'; D['mes_base']=f'{yy}-{mm:02d}'
+    fluxo_calc.PROJ=datetime.date(yy+(mm==12),mm%12+1,1)
     for k in ('dre','dre_ind','dre_saldo','dre_sel','dre_anos'): D.pop(k,None)
     # Fluxo grupo e DRE recalculados a partir das bases (independe do filtro salvo na planilha)
     D['dre_all'],D['receita_avos'],fl,D['participacao']=fluxo_calc.todas(a.caixa)
@@ -202,6 +211,10 @@ def main():
     so,st,sa,san=dre_calc.socios_todos(a.caixa)
     D['socios'],D['socios_tot'],D['socios_anos'],D['socios_anual']=so,st,sa,san
     for k in ('dre','dre_ind','dre_saldo','dre_sel','dre_anos'): D.pop(k,None)
+    if a.orcado:
+        import orcado_calc
+        D['orcado']=orcado_calc.ler(a.orcado)
+    D['vendas_mensais']=[m for m in D['vendas_mensais'] if m['m']<=D['mes_base']]
     D['gerado_em']=datetime.datetime.now().strftime('%d/%m/%Y %H:%M')
     criptografar(D,a.usuario,a.senha,a.saida)
     print('OK ->',os.path.abspath(a.saida))
