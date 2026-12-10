@@ -234,5 +234,18 @@ def todas(path):
     for e in emps:
         fl,p=B.fluxo(e); avos[e]=linha(fl,p)
     flT,_=B.fluxo('Todos'); avos['Total do grupo']=linha(flT,None)
+    # empreendimentos fora da lista do Painel (ex.: LOTE COMERCIAL) e projeções que a Fluxo grupo só faz no
+    # nível "Todos Bambuzal" (obra/marketing da previsão bambuzal, PROJ. ADM e taxa adm. paga pela Bambuzal)
+    extras=sorted({r[2] for r in B.rec}|{q for _,_,_,q,_,_ in B.base} - {low(e) for e in emps} - {''})
+    for x in extras:
+        B.individuais.append(x); fl,p=B.fluxo(x.upper()); B.individuais.remove(x)
+        ln=linha(fl,p)
+        if abs(ln['receitas'])+abs(ln['custos'])+abs(ln['geracao'])>1: avos[x.upper()]=ln
+    T=avos['Total do grupo']; res={}
+    for k,v in T.items():
+        if isinstance(v,(int,float)) and k not in ('pct','margem'):
+            res[k]=v-sum((a.get(k) or 0) for n,a in avos.items() if n!='Total do grupo')
+    res.update(pct=None,margem=None,avos_dif=res.get('avos'),avos=None)
+    if abs(res['geracao'])>1 or abs(res['custos'])>1: avos['Bambuzal – projeção não rateada']=res
     flt,_=B.fluxo('Todos')
     return {'opcoes':OPCOES,'anos':anos,'dados':dados}, avos, flt, {k:v[0] for k,v in B.part.items()}

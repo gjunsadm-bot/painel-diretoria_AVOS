@@ -70,7 +70,7 @@
   /* ===================== CORES ===================== */
   const C = { s1: '#2a78d6', s2: '#eb6834', s3: '#1baf7a', s4: '#eda100', s5: '#e87ba4', s6: '#008300', s7: '#6250d6', s8: '#e34948',
     ink: '#1c1c1b', b700: '#0d366b', b600: '#184f95', b550: '#1c5cab', b450: '#2a78d6', b350: '#5598e7', b250: '#86b6ef', b200: '#9ec5f4', b100: '#cde2fb',
-    crit: '#d03b3b', grid: '#efeee9', text2: '#52514e', muted: '#8a8984' };
+    crit: '#d03b3b', orc: '#b8b6ae', real: '#0d366b', grid: '#efeee9', text2: '#52514e', muted: '#8a8984' };
   const EMPS = ['ALOHI', 'BELLEVIE', 'KALA', 'KOA', 'LOTE COMERCIAL', 'NALU', 'VILLA NOAH'];
   const EMP_COLOR = { ALOHI: C.s1, BELLEVIE: C.s2, KALA: C.s3, KOA: C.s4, 'LOTE COMERCIAL': C.s5, NALU: C.s6, 'VILLA NOAH': C.s7 };
   const sw = c => `<span class="sw" style="background:${c}"></span>`;
@@ -252,9 +252,12 @@
       const partOf = e => RA[e.nome] && RA[e.nome].pct != null ? RA[e.nome].pct : null;
       const avosOf = e => RA[e.nome] ? RA[e.nome].avos : null;
       const recAvosTot = Object.entries(RA).reduce((t, [n, x]) => t + (n !== 'Total do grupo' && x.avos ? x.avos : 0), 0);
-      const rows = D.cx_emp.map(e => {
+      const EXTRA = Object.keys(RA).filter(n => n !== 'Total do grupo' && !D.cx_emp.some(e => e.nome === n));
+      const lista = D.cx_emp.filter(e => e.nome !== 'Total do grupo').concat(EXTRA.map(n => ({ nome: n, status: /não rateada/.test(n) ? null : '' })), D.cx_emp.filter(e => e.nome === 'Total do grupo'));
+      const nm = n => /não rateada/.test(n) ? 'Bambuzal – projeção não rateada <span class="dim">(obra, marketing, adm. e taxa)</span>' : esc(title(n));
+      const rows = lista.map(e => {
         const T = e.nome === 'Total do grupo', x = RA[e.nome] || {};
-        return `<tr class="${T ? 'total' : ''}"><td>${esc(T ? 'Total do grupo' : title(e.nome))}</td><td class="l">${e.status ? statusChip(e.status) : ''}</td>
+        return `<tr class="${T ? 'total' : ''}"><td>${T ? 'Total do grupo' : nm(e.nome)}</td><td class="l">${e.status ? statusChip(e.status) : ''}</td>
         <td class="dim">${x.pct == null ? '–' : pct(x.pct, Math.abs(x.pct * 100 - Math.round(x.pct * 100)) > 1e-6 ? 2 : 0)}</td>
         <td class="avos">${T ? mil(x.avos != null ? x.avos : recAvosTot) : x.avos == null ? '<span class="dim">–</span>' : mil(x.avos)}</td>
         <td>${mil(x.receitas)}</td><td>${mil(x.custos)}</td><td>${mil(x.resultado)}</td><td>${x.margem == null ? '<span class="dim">n.a.</span>' : pct(x.margem)}</td>
@@ -268,7 +271,7 @@
         ${kpi('Distribuições', money(k.distrib), 'lucro a terceiros + grupo')}
         ${kpi('Geração líquida', money(k.geracao), 'após sócios e financeiro', true)}
       </div>
-      ${card('Desempenho por empreendimento · fluxo completo (realizado + previsão)', 'R$ mil · mesmos totais da aba Fluxo grupo de cada empreendimento: Receitas = receita − distratos + parcelas a vencer; Custos = impostos, terreno, aprovação, obra (com previsão), comissão, marketing, administrativo e taxa; Distribuições = lucro grupo + lucro a terceiros · Receita Avos = coluna "Total Avos" da aba Fluxo grupo: (receitas realizadas − distratos + parcelas a vencer) × % de participação Avos (lista depara; Todos Bambuzal = 60%; sem % cadastrado = 100%); total = Total Avos da Fluxo grupo em "Todos" (% de cada empreendimento) · AVOS = holding',
+      ${card('Desempenho por empreendimento · fluxo completo (realizado + previsão)', 'R$ mil · mesmos totais da aba Fluxo grupo de cada empreendimento: Receitas = receita − distratos + parcelas a vencer; Custos = impostos, terreno, aprovação, obra (com previsão), comissão, marketing, administrativo e taxa; Distribuições = lucro grupo + lucro a terceiros · Receita Avos = coluna "Total Avos" da aba Fluxo grupo: (receitas realizadas − distratos + parcelas a vencer) × % de participação Avos (lista depara; Todos Bambuzal = 60%; sem % cadastrado = 100%); total = Total Avos da Fluxo grupo em "Todos" (% de cada empreendimento; usa o saldo das parcelas a vencer, por isso difere da soma das linhas em ' + mil(Math.abs((RA['Bambuzal – projeção não rateada'] || {}).avos_dif || 0)) + ' mil) · AVOS = holding · a linha "Bambuzal – projeção não rateada" traz o que a Fluxo grupo só projeta no nível Todos Bambuzal (obra e marketing da previsão bambuzal, administrativo da PROJ. ADM e taxa adm. de 3%), por isso não aparece em KALA, NALU, ALOHI e KOA',
         `<div class="tbl-wrap"><table class="t"><thead><tr><th>Empreendimento</th><th class="l">Status</th><th>% Avos</th><th>Receita Avos</th><th>Receitas</th><th>Custos oper.</th><th>Resultado oper.</th><th>Margem</th><th>Financeiro</th><th>Aportes</th><th>Retirada sócios</th><th>Distribuições</th><th>Geração líq.</th></tr></thead><tbody>${rows}</tbody></table></div>`)}
       <div style="margin-top:16px">${card('Evolução anual consolidada', 'R$ mil · valores da aba DRE por empreendimento com a seleção "Todos" (montada a partir da Fluxo grupo) · ' + partes26() + ' · 2027+ = previsão (parcelas a vencer, impostos 4% e obra prevista) · margem = resultado operacional ÷ receita bruta, como na DRE', `<div class="tbl-wrap">${evoResumo()}</div>`)}</div>
       <div class="grid g2" style="margin-top:16px">
@@ -595,11 +598,10 @@
       <div class="section-label">Visão consolidada (Todos)</div>
       <div class="grid g32">
         ${card('2. Principais desvios', 'Impacto na geração líquida de caixa do mês · comentários da planilha', `<div class="tbl-wrap"><table class="t"><thead><tr><th class="l">Desvio</th><th>Impacto (R$)</th><th class="l">Comentário</th></tr></thead><tbody>${desv}</tbody></table></div>`)}
-        ${card('Impacto dos principais desvios', 'R$ · contribuição de cada desvio para o efeito total', cv('c_orc_desv'))}
+        ${card('Principais desvios · orçado x realizado', 'R$ · grupo consolidado (Todos) · custos aparecem negativos', cv('c_orc_desv', 'tall'))}
       </div>
-      <div class="grid g32">
+      <div class="grid">
         ${card('3. Geração líquida por empresa', 'Orçado ' + O.mes + ' x realizado ' + O.mes, `<div class="tbl-wrap"><table class="t"><thead><tr><th class="l">Empresa</th><th>Orçado</th><th>Realizado</th><th>Variação (R$)</th><th>Variação %</th></tr></thead><tbody>${gpe}</tbody></table></div><div class="note" style="margin:10px 0 0">${esc(O.nota)}</div>`)}
-        ${card('Geração líquida por empresa', 'Orçado x realizado · R$', cv('c_orc_ger', 'tall'))}
       </div>
       <div class="grid g2">
         ${card('4. ' + esc(O.titulo_rec || 'Receitas por empreendimento'), 'Receita (sem distratos) · orçado x realizado', `<div class="tbl-wrap"><table class="t"><thead><tr><th class="l">Empreendimento</th><th>Orçado</th><th>Realizado</th><th>Variação (R$)</th><th>Variação %</th></tr></thead><tbody>${rec}</tbody></table></div>`)}
@@ -612,14 +614,20 @@
       $('#pageSub').textContent = this.sub;
       // gráficos consolidados
       const dv = O.desvios.filter(d => !/^Efeito total/.test(d[0]));
-      chart('c_orc_desv', { data: { labels: dv.map(d => { const t = d[0].replace(/\s*\(.*\)/, ''); return t.length > 26 ? t.slice(0, 25) + '…' : t; }), datasets: [bar('Impacto', dv.map(d => d[1]), dv.map(d => d[1] >= 0 ? C.s1 : C.crit))] },
-        options: { indexAxis: 'y', scales: { x: moneyAxis, y: plainAxis }, plugins: { legend: { display: false }, tooltip: { callbacks: { title: it => dv[it[0].dataIndex][0], label: c => ' ' + full(c.parsed.x) } } } } });
-      const ge = O.geracao_empresas.filter(g => !/^Total/.test(g[0]) && (Math.abs(g[1]) > 1 || Math.abs(g[2]) > 1));
-      const lab = g => /^Bambuzal/.test(g) ? 'Bambuzal (proj. não rateada)' : title(g);
-      chart('c_orc_ger', { data: { labels: ge.map(g => lab(g[0])), datasets: [bar('Orçado', ge.map(g => g[1]), C.b200), bar('Realizado', ge.map(g => g[2]), C.b550)] },
-        options: { indexAxis: 'y', scales: { x: moneyAxis, y: plainAxis }, plugins: { tooltip: { callbacks: { label: c => ' ' + c.dataset.label + ': ' + full(c.parsed.x), footer: it => { const g = ge[it[0].dataIndex]; return 'Variação: ' + full(g[2] - g[1]); } } } } } });
+      const BT = O.base['Todos'] || {};
+      const lin = Object.keys(BT);
+      const linhasDoDesvio = t => {
+        if (/^Receita/i.test(t)) return ['Receita', 'Distrato'].filter(l => BT[l]);
+        const par = (t.match(/\(([^)]*)\)/) || [])[1];
+        if (par) { const ls = par.split('+').map(x => x.trim()).map(x => lin.find(l => l.toLowerCase() === x.toLowerCase())).filter(Boolean); if (ls.length) return ls; }
+        return lin.filter(l => t.toLowerCase().includes(l.toLowerCase())).sort((a, b) => b.length - a.length).slice(0, 1);
+      };
+      const dc = dv.map(d => { const ls = linhasDoDesvio(d[0]); const o = ls.reduce((a, l) => a + BT[l][0], 0), r = ls.reduce((a, l) => a + BT[l][1], 0); return { nome: d[0], ls, o, r, imp: d[1] }; });
+      const quebra = t => { t = t.replace(/\s*\(.*\)/, ''); const w = t.split(' '), out = []; let cur = ''; w.forEach(x => { if ((cur + ' ' + x).trim().length > 11) { out.push(cur.trim()); cur = x; } else cur += ' ' + x; }); if (cur.trim()) out.push(cur.trim()); return out; };
+      chart('c_orc_desv', { data: { labels: dc.map(d => d.ls.length ? quebra(d.ls.includes('Receita') ? 'Receitas' : d.ls.map(l => l.replace('Administrativo', 'Adm.')).join(' + ')) : quebra(d.nome)), datasets: [bar('Orçado', dc.map(d => d.o), C.orc), bar('Realizado', dc.map(d => d.r), C.real)] },
+        options: { scales: { x: Object.assign({}, plainAxis, { ticks: Object.assign({}, plainAxis.ticks || {}, { autoSkip: false, maxRotation: 0 }) }), y: moneyAxis }, plugins: { tooltip: { callbacks: { title: it => dc[it[0].dataIndex].nome, label: c => ' ' + c.dataset.label + ': ' + full(c.parsed.y), footer: it => { const d = dc[it[0].dataIndex]; return 'Impacto no caixa: ' + full(d.imp) + (d.ls.length > 1 ? '\nLinhas: ' + d.ls.join(' + ') : ''); } } } } } });
       const re = O.receita_emp.filter(r => r[0] !== 'Total');
-      chart('c_orc_rec', { data: { labels: re.map(r => title(r[0])), datasets: [bar('Orçado', re.map(r => r[1]), C.b200), bar('Realizado', re.map(r => r[2]), C.b550)] },
+      chart('c_orc_rec', { data: { labels: re.map(r => title(r[0])), datasets: [bar('Orçado', re.map(r => r[1]), C.orc), bar('Realizado', re.map(r => r[2]), C.real)] },
         options: { scales: { x: plainAxis, y: moneyAxis }, plugins: { tooltip: { callbacks: { label: c => ' ' + c.dataset.label + ': ' + full(c.parsed.y), footer: it => { const r = re[it[0].dataIndex]; return 'Variação: ' + full(r[2] - r[1]) + (r[1] ? ' (' + pct((r[2] - r[1]) / r[1]) + ')' : ''); } } } } } });
       // por empresa (seletor)
       const SUB = { 'Receitas': 'Total receitas', 'Custos e despesas': 'Total custos e despesas', 'Sócios e resultado': 'Total sócios e resultado' };
