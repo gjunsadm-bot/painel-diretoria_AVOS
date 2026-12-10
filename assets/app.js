@@ -208,7 +208,7 @@
       </div>
       <div class="grid g2">
         ${card('Receita líquida e resultado operacional por ano', 'Regime de caixa · 2026 até ' + MESES_LONGO[+MB.slice(5) - 1], cv('c_vis_anual'))}
-        ${card('Saldo de caixa acumulado', 'Realizado até ' + mlab(MB) + ' · projeção pelas parcelas a vencer e obra prevista, antes de futuras distribuições', cv('c_vis_saldo'))}
+        ${card('Saldo de caixa acumulado', 'Realizado até ' + mlab(MB) + ' · projetado até ' + mlab(D.fluxo_mensal[D.fluxo_mensal.length - 1].m) + ' pela Fluxo grupo (parcelas a vencer, obra, administrativo, impostos e lucro a terceiros previstos)', cv('c_vis_saldo'))}
       </div>
       <div class="grid g32">
         ${card('VGV por empreendimento', 'Vendido, estoque a preço de tabela e em proposta', cv('c_vis_vgv', 'tall'))}
@@ -232,7 +232,7 @@
   };
 
   function saldoChart(id) {
-    const all = D.fluxo_mensal.filter(m => m.m <= '2039-12');
+    const all = D.fluxo_mensal;
     const cut = all.findIndex(m => m.m === MB);
     chart(id, { type: 'line', data: { labels: all.map(m => ym(m.m)), datasets: [
       { label: 'Realizado', data: all.map((m, i) => i <= cut ? m.saldo : null), borderColor: C.ink, backgroundColor: C.ink, fill: false, tension: .2 },
@@ -277,7 +277,7 @@
       </div>
       <div class="grid g2">
         ${card('Projeção a partir de ' + mlab(nextM(MB)), 'Receita a vencer (parcelas) e custos previstos (obra + impostos), por ano', cv('c_cx_proj'))}
-        ${card('Saldo de caixa acumulado', 'Realizado até ' + mlab(MB) + ' e projetado (antes de futuras distribuições)', cv('c_cx_saldo'))}
+        ${card('Saldo de caixa acumulado', 'Realizado até ' + mlab(MB) + ' e projetado até ' + mlab(D.fluxo_mensal[D.fluxo_mensal.length - 1].m) + ' (Fluxo grupo, já com lucro a terceiros previsto)', cv('c_cx_saldo'))}
       </div>`;
     },
     charts() {
@@ -647,7 +647,7 @@
         const Rc = tot['Receitas'] || [0, 0], Cu = tot['Custos e despesas'] || [0, 0], So = tot['Sócios e resultado'] || [0, 0];
         const k = (l, o, r, hero) => kpi(l, money(r), `orçado ${money(o)} · <b style="color:${hero ? '#fff' : (r - o) < 0 ? '#a32020' : '#0d5a2e'}">${(r - o) > 0 ? '+' : ''}${money(r - o)}</b>`, hero);
         $('#orcKpis').innerHTML = k('Total receitas', Rc[0], Rc[1]) + k('Custos e despesas', Cu[0], Cu[1]) + k('Sócios e resultado', So[0], So[1]) + k('Geração líquida de caixa', G[0], G[1], true) +
-          kpi('Variação da geração', ((G[1] - G[0]) > 0 ? '+' : '') + money(G[1] - G[0]), G[0] ? pct((G[1] - G[0]) / Math.abs(G[0])) + ' sobre o orçado · ' + conf : conf);
+          kpi('Variação da geração', ((G[1] - G[0]) > 0 ? '+' : '') + money(G[1] - G[0]), G[0] ? pct((G[1] - G[0]) / Math.abs(G[0])) + ' sobre o orçado' : 'sem orçado para comparar');
         // gráfico de variação por linha
         const vl = O.linhas.map(([l]) => [l, val(l)[1] - val(l)[0]]).filter(x => Math.abs(x[1]) > 0.5);
         $('#orcChartNote').textContent = 'R$ · ' + nome(sel) + ' · azul = favorável, vermelho = desfavorável ao caixa';
