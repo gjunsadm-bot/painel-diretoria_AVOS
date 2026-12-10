@@ -231,21 +231,18 @@ def todas(path):
         return dict(pct=p,avos=(sum(m['avos'] for m in fl) if all(m['avos'] is not None for m in fl) else None),receita=T('receita'),distrato=T('distrato'),avencer=T('avencer'),receitas=rec,custos=cus,
                     resultado=rec+cus,margem=((rec+cus)/rec if rec>0 else None),fin=T('fin'),aportes=T('aporte_cap')+T('aporte_soc'),retirada=T('retirada'),
                     lucro_grupo=T('lucro_grupo'),lucro_terc=T('lucro_terc'),distrib=T('lucro_grupo')+T('lucro_terc'),socios=T('socios'),geracao=T('geracao'))
-    for e in emps:
+    # mesmas opções da lista da DRE / Fluxo grupo (exceto "Todos", que é o total)
+    for e in OPCOES[:-1]:
         fl,p=B.fluxo(e); avos[e]=linha(fl,p)
     flT,_=B.fluxo('Todos'); avos['Total do grupo']=linha(flT,None)
-    # empreendimentos fora da lista do Painel (ex.: LOTE COMERCIAL) e projeções que a Fluxo grupo só faz no
-    # nível "Todos Bambuzal" (obra/marketing da previsão bambuzal, PROJ. ADM e taxa adm. paga pela Bambuzal)
-    extras=sorted({r[2] for r in B.rec}|{q for _,_,_,q,_,_ in B.base} - {low(e) for e in emps} - {''})
-    for x in extras:
-        B.individuais.append(x); fl,p=B.fluxo(x.upper()); B.individuais.remove(x)
-        ln=linha(fl,p)
-        if abs(ln['receitas'])+abs(ln['custos'])+abs(ln['geracao'])>1: avos[x.upper()]=ln
+    # o que está no "Todos" e não cai em nenhuma opção (ex.: parcelas a vencer com empreendimento e grupo divergentes)
     T=avos['Total do grupo']; res={}
     for k,v in T.items():
         if isinstance(v,(int,float)) and k not in ('pct','margem'):
-            res[k]=v-sum((a.get(k) or 0) for n,a in avos.items() if n!='Total do grupo')
-    res.update(pct=None,margem=None,avos_dif=res.get('avos'),avos=None)
-    if abs(res['geracao'])>1 or abs(res['custos'])>1: avos['Bambuzal – projeção não rateada']=res
+            res[k]=v-sum((x.get(k) or 0) for n,x in avos.items() if n!='Total do grupo')
+    divergentes=[(r[2],r[3]) for r in B.rec if r[2] in B.individuais and r[3]!=r[2] and r[3]!='todos bambuzal' or (r[3]=='todos bambuzal' and False)]
+    res.update(pct=None,margem=None,avos_dif=res.get('avos'),avos=None,
+               detalhe=sorted({f"{e.upper()} no grupo {g.upper()}" for e,g in divergentes}))
+    avos['_dif']=res
     flt,_=B.fluxo('Todos')
     return {'opcoes':OPCOES,'anos':anos,'dados':dados}, avos, flt, {k:v[0] for k,v in B.part.items()}

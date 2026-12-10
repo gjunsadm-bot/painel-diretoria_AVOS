@@ -252,9 +252,11 @@
       const partOf = e => RA[e.nome] && RA[e.nome].pct != null ? RA[e.nome].pct : null;
       const avosOf = e => RA[e.nome] ? RA[e.nome].avos : null;
       const recAvosTot = Object.entries(RA).reduce((t, [n, x]) => t + (n !== 'Total do grupo' && x.avos ? x.avos : 0), 0);
-      const EXTRA = Object.keys(RA).filter(n => n !== 'Total do grupo' && !D.cx_emp.some(e => e.nome === n));
-      const lista = D.cx_emp.filter(e => e.nome !== 'Total do grupo').concat(EXTRA.map(n => ({ nome: n, status: /não rateada/.test(n) ? null : '' })), D.cx_emp.filter(e => e.nome === 'Total do grupo'));
-      const nm = n => /não rateada/.test(n) ? 'Bambuzal – projeção não rateada <span class="dim">(obra, marketing, adm. e taxa)</span>' : esc(title(n));
+      const stOf = n => { const c = D.cx_emp.find(e => e.nome.toUpperCase() === n.toUpperCase()) || (/^Todos Bambuzal$/i.test(n) ? D.cx_emp.find(e => e.nome.toUpperCase() === 'BAMBUZAL') : null); return c ? c.status : ''; };
+      const DIF = RA._dif || null, temDif = DIF && (Math.abs(DIF.geracao) > 500 || Math.abs(DIF.receitas) > 500);
+      const lista = Object.keys(RA).filter(n => n !== 'Total do grupo' && n !== '_dif').map(n => ({ nome: n, status: stOf(n) }))
+        .concat(temDif ? [{ nome: '_dif', status: '' }] : [], [{ nome: 'Total do grupo', status: '' }]);
+      const nm = n => n === '_dif' ? 'Diferença de cadastro <span class="dim">(' + esc((DIF.detalhe || []).join(', ') || 'base de contas a receber') + ')</span>' : esc(/^Todos/.test(n) ? n : title(n));
       const rows = lista.map(e => {
         const T = e.nome === 'Total do grupo', x = RA[e.nome] || {};
         return `<tr class="${T ? 'total' : ''}"><td>${T ? 'Total do grupo' : nm(e.nome)}</td><td class="l">${e.status ? statusChip(e.status) : ''}</td>
@@ -271,7 +273,7 @@
         ${kpi('Distribuições', money(k.distrib), 'lucro a terceiros + grupo')}
         ${kpi('Geração líquida', money(k.geracao), 'após sócios e financeiro', true)}
       </div>
-      ${card('Desempenho por empreendimento · fluxo completo (realizado + previsão)', 'R$ mil · mesmos totais da aba Fluxo grupo de cada empreendimento: Receitas = receita − distratos + parcelas a vencer; Custos = impostos, terreno, aprovação, obra (com previsão), comissão, marketing, administrativo e taxa; Distribuições = lucro grupo + lucro a terceiros · Receita Avos = coluna "Total Avos" da aba Fluxo grupo: (receitas realizadas − distratos + parcelas a vencer) × % de participação Avos (lista depara; Todos Bambuzal = 60%; sem % cadastrado = 100%); total = Total Avos da Fluxo grupo em "Todos" (% de cada empreendimento; usa o saldo das parcelas a vencer, por isso difere da soma das linhas em ' + mil(Math.abs((RA['Bambuzal – projeção não rateada'] || {}).avos_dif || 0)) + ' mil) · AVOS = holding · a linha "Bambuzal – projeção não rateada" traz o que a Fluxo grupo só projeta no nível Todos Bambuzal (obra e marketing da previsão bambuzal, administrativo da PROJ. ADM e taxa adm. de 3%), por isso não aparece em KALA, NALU, ALOHI e KOA',
+      ${card('Desempenho por empreendimento · fluxo completo (realizado + previsão)', 'R$ mil · mesmos totais da aba Fluxo grupo de cada empreendimento: Receitas = receita − distratos + parcelas a vencer; Custos = impostos, terreno, aprovação, obra (com previsão), comissão, marketing, administrativo e taxa; Distribuições = lucro grupo + lucro a terceiros · linhas = mesma lista de empreendimentos da DRE / Fluxo grupo (Todos Bambuzal = Kala, Nalu, Alohi, Koa, Bambuzal e Lote Comercial, com a obra, o marketing e o administrativo previstos do grupo) · Receita Avos = coluna "Total Avos" da aba Fluxo grupo: (receitas realizadas − distratos + parcelas a vencer) × % de participação Avos (lista depara; Todos Bambuzal = 60%; sem % cadastrado = 100%); total = Total Avos da Fluxo grupo em "Todos" (% de cada empreendimento sobre o saldo das parcelas a vencer, por isso difere da soma das linhas em ' + mil(Math.abs((DIF || {}).avos_dif || 0)) + ' mil) · AVOS = holding' + (temDif ? ' · "Diferença de cadastro" = parcelas a vencer cujo empreendimento e grupo divergem na base de contas a receber: entram no "Todos" mas em nenhuma opção individual da Fluxo grupo' : ''),
         `<div class="tbl-wrap"><table class="t"><thead><tr><th>Empreendimento</th><th class="l">Status</th><th>% Avos</th><th>Receita Avos</th><th>Receitas</th><th>Custos oper.</th><th>Resultado oper.</th><th>Margem</th><th>Financeiro</th><th>Aportes</th><th>Retirada sócios</th><th>Distribuições</th><th>Geração líq.</th></tr></thead><tbody>${rows}</tbody></table></div>`)}
       <div style="margin-top:16px">${card('Evolução anual consolidada', 'R$ mil · valores da aba DRE por empreendimento com a seleção "Todos" (montada a partir da Fluxo grupo) · ' + partes26() + ' · 2027+ = previsão (parcelas a vencer, impostos 4% e obra prevista) · margem = resultado operacional ÷ receita bruta, como na DRE', `<div class="tbl-wrap">${evoResumo()}</div>`)}</div>
       <div class="grid g2" style="margin-top:16px">
@@ -591,9 +593,11 @@
         <span class="selhint">Todos = consolidado</span>
       </div>
       <div class="kpis" id="orcKpis"></div>
-      <div class="grid g32">
+      <div class="grid">
         ${card('1. Orçado x realizado por linha', 'Variação = realizado − orçado · positivo = favorável ao caixa · % sobre o orçado', '<div class="tbl-wrap" id="orcTbl"></div>')}
-        ${card('Variação por linha (realizado − orçado)', '<span id="orcChartNote"></span>', cv('c_orc_var', 'xtall'))}
+      </div>
+      <div class="grid" style="margin-top:16px">
+        ${card('Orçado x realizado por linha', '<span id="orcChartNote"></span>', cv('c_orc_var', 'tall'))}
       </div>
       <div class="section-label">Visão consolidada (Todos)</div>
       <div class="grid g32">
@@ -657,10 +661,11 @@
         $('#orcKpis').innerHTML = k('Total receitas', Rc[0], Rc[1]) + k('Custos e despesas', Cu[0], Cu[1]) + k('Sócios e resultado', So[0], So[1]) + k('Geração líquida de caixa', G[0], G[1], true) +
           kpi('Variação da geração', ((G[1] - G[0]) > 0 ? '+' : '') + money(G[1] - G[0]), G[0] ? pct((G[1] - G[0]) / Math.abs(G[0])) + ' sobre o orçado' : 'sem orçado para comparar');
         // gráfico de variação por linha
-        const vl = O.linhas.map(([l]) => [l, val(l)[1] - val(l)[0]]).filter(x => Math.abs(x[1]) > 0.5);
-        $('#orcChartNote').textContent = 'R$ · ' + nome(sel) + ' · azul = favorável, vermelho = desfavorável ao caixa';
-        chart('c_orc_var', { data: { labels: vl.map(x => x[0]), datasets: [bar('Variação', vl.map(x => x[1]), vl.map(x => x[1] >= 0 ? C.s1 : C.crit))] },
-          options: { indexAxis: 'y', scales: { x: moneyAxis, y: plainAxis }, plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => { const l = vl[c.dataIndex][0], v = val(l); return [' Variação: ' + full(v[1] - v[0]), ' Orçado: ' + full(v[0]), ' Realizado: ' + full(v[1])]; } } } } } });
+        const vl = O.linhas.map(([l]) => [l, val(l)]).filter(x => Math.abs(x[1][0]) > 0.5 || Math.abs(x[1][1]) > 0.5);
+        $('#orcChartNote').textContent = 'R$ · ' + nome(sel) + ' · custos e saídas aparecem negativos · passe o mouse para ver a variação';
+        const qb = t => { const w = t.split(' '), out = []; let cur = ''; w.forEach(x => { if ((cur + ' ' + x).trim().length > 12) { out.push(cur.trim()); cur = x; } else cur += ' ' + x; }); if (cur.trim()) out.push(cur.trim()); return out; };
+        chart('c_orc_var', { data: { labels: vl.map(x => qb(x[0])), datasets: [bar('Orçado', vl.map(x => x[1][0]), C.orc), bar('Realizado', vl.map(x => x[1][1]), C.real)] },
+          options: { scales: { x: Object.assign({}, plainAxis, { ticks: Object.assign({}, plainAxis.ticks || {}, { autoSkip: false, maxRotation: 0 }) }), y: moneyAxis }, plugins: { tooltip: { callbacks: { title: it => vl[it[0].dataIndex][0], label: c => ' ' + c.dataset.label + ': ' + full(c.parsed.y), footer: it => { const v = vl[it[0].dataIndex][1], d = v[1] - v[0]; return 'Variação: ' + (d >= 0 ? '+' : '') + full(d) + (d >= 0 ? ' (favorável)' : ' (desfavorável)'); } } } } } });
       };
       $('#orcSel').addEventListener('change', render);
       render();
