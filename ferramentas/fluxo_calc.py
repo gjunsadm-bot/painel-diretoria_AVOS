@@ -243,6 +243,11 @@ def todas(path):
     divergentes=[(r[2],r[3]) for r in B.rec if r[2] in B.individuais and r[3]!=r[2] and r[3]!='todos bambuzal' or (r[3]=='todos bambuzal' and False)]
     res.update(pct=None,margem=None,avos_dif=res.get('avos'),avos=None,
                detalhe=sorted({f"{e.upper()} no grupo {g.upper()}" for e,g in divergentes}))
-    avos['_dif']=res
+    # a diferença vem de parcelas de SPEs da Bambuzal com grupo divergente: soma em "Todos Bambuzal"
+    tb=avos['Todos Bambuzal']
+    for k,v in res.items():
+        if k!='avos_dif' and isinstance(v,(int,float)) and isinstance(tb.get(k),(int,float)): tb[k]+=v
+    tb['margem']=tb['resultado']/tb['receitas'] if tb['receitas']>0 else None
+    avos['_dif']={'avos_dif':res['avos_dif'],'somado_tb':res['receitas'],'detalhe':res['detalhe']}
     flt,_=B.fluxo('Todos')
     return {'opcoes':OPCOES,'anos':anos,'dados':dados}, avos, flt, {k:v[0] for k,v in B.part.items()}
